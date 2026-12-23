@@ -169,6 +169,11 @@
       "name": "Alexis Hernandez",
       "url": "https://alexitc.com",
       "rss": "https://alexitc.com/rss.xml"
+    },
+    {
+      "name": "Sendline Open Source",
+      "url": "https://oss.sendline.now/blog/",
+      "rss": "https://oss.sendline.now/blog/feed.xml"
     }
   ]
 }

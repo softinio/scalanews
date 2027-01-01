@@ -6,6 +6,11 @@ A curated list of Scala related news from the community.
 
 <div class="article-cards">
 <div class="article-card">
+  <h3><a href="https://oss.sendline.now/blog/24-mb-from-mongodb-10-gb-of-allocations/">How I read 24 MB from MongoDB and allocated 10 GB</a></h3>
+  <span class="article-author">shadowsmind</span>
+  <p class="article-summary">Investigates why replacing a JSON round trip with new MongoDB codecs raised allocations from 2.5 GB to 9.8 GB when reading 24 MB, and how that led to the author&#39;s own library, mongo4s.</p>
+</div>
+<div class="article-card">
   <h3><a href="https://alexitc.com/blog/2026-11-15-scala-layering-checker-plugin/">Introducing a layering-checker plugin for Scala</a></h3>
   <span class="article-author">Alexis Hernandez</span>
   <p class="article-summary">Introduces a WartRemover plugin that enforces layered architecture rules in Scala by making the compiler check and flag violations of defined layering constraints.</p>
@@ -18,7 +23,7 @@ A curated list of Scala related news from the community.
 <div class="article-card">
   <h3><a href="https://theexceptioncatcher.com/2026/12/open-source-contributions-in-2026/">Open Source Contributions in 2026</a></h3>
   <span class="article-author">shicks</span>
-  <p class="article-summary">Year-end roundup of 2026 open-source contributions: Giter8 support for Scala Steward, a Wallabagger Firefox plugin fork with LLM tagging config, plus grpc sample fork, OpenCode config generator, and</p>
+  <p class="article-summary">Year-end roundup of 2026 open-source contributions: Giter8 support in Scala Steward, a Wallabagger Firefox plugin fork, updated gRPC book samples, and an OpenCode model config generator.</p>
 </div>
 <div class="article-card">
   <h3><a href="https://blog.rhetoricalmusings.com/wiki/scala/scala-css/">Scala Logo with CSS</a></h3>
@@ -28,7 +33,7 @@ A curated list of Scala related news from the community.
 <div class="article-card">
   <h3><a href="https://www.scala-lang.org/blog/2026/11/17/scoverage-hardening-results.html">Scoverage Hardening in Scala 3: Results and Next Steps</a></h3>
   <span class="article-author">Scala Lang</span>
-  <p class="article-summary">Scala Center reports on 2026 Scoverage hardening work under Sovereign Tech Fund funding: coverage testing enabled across the compiler test suite, 99.5% pass rate achieved, remaining failures&#39; root</p>
+  <p class="article-summary">Scala Center reports on its 2026 Scoverage hardening work: coverage testing now runs across the wider compiler test suite with a 99.5% pass rate, and the remaining failures share a known root cause.</p>
 </div>
 <div class="article-card">
   <h3><a href="https://eed3si9n.com/scruff-scala-code-formatter/">scruff, a Scala code formatter</a></h3>

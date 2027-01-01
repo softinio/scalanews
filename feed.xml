@@ -5,9 +5,18 @@
   <link rel="self" type="application/atom+xml" href="https://www.scalanews.net/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://www.scalanews.net/"/>
   <id>https://www.scalanews.net/</id>
-  <updated>2026-10-31T00:00:00Z</updated>
+  <updated>2026-12-31T00:00:00Z</updated>
   <author><name>Salar Rahmanian and contributors</name></author>
   <icon>https://www.scalanews.net/img/favicon-32x32.png</icon>
+  <entry>
+    <title>Scala News - December 31, 2026</title>
+    <link rel="alternate" type="text/html" href="https://www.scalanews.net/Archive/2026/scala_news_2026-12-31.html"/>
+    <id>tag:scalanews.net,2026-12-31:edition</id>
+    <published>2026-12-31T00:00:00Z</published>
+    <updated>2026-12-31T00:00:00Z</updated>
+    <summary>Scala News for December 31, 2026: 9 articles from Scala bloggers, including &quot;How I read 24 MB from MongoDB and allocated 10 GB&quot;.</summary>
+    <content type="html">&lt;ul&gt;&lt;li&gt;&lt;a href=&quot;https://oss.sendline.now/blog/24-mb-from-mongodb-10-gb-of-allocations/&quot;&gt;How I read 24 MB from MongoDB and allocated 10 GB&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://alexitc.com/blog/2026-11-15-scala-layering-checker-plugin/&quot;&gt;Introducing a layering-checker plugin for Scala&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://typelevel.org/blog/jots.html&quot;&gt;Jots: Functional JWTs for Scala&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://theexceptioncatcher.com/2026/12/open-source-contributions-in-2026/&quot;&gt;Open Source Contributions in 2026&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://blog.rhetoricalmusings.com/wiki/scala/scala-css/&quot;&gt;Scala Logo with CSS&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://www.scala-lang.org/blog/2026/11/17/scoverage-hardening-results.html&quot;&gt;Scoverage Hardening in Scala 3: Results and Next Steps&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://eed3si9n.com/scruff-scala-code-formatter/&quot;&gt;scruff, a Scala code formatter&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://alonso-delarte.medium.com/in-scala-mind-the-difference-between-classes-and-objects-690dd9ea00f0?source=rss------scala-5&quot;&gt;In Scala, mind the difference between classes and objects&lt;/a&gt;&lt;/li&gt;&lt;li&gt;&lt;a href=&quot;https://alonso-delarte.medium.com/multi-line-literals-with-interpolation-in-scala-3e1521af25e1?source=rss------scala-5&quot;&gt;Multi-line literals with interpolation in Scala&lt;/a&gt;&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <title>Scala News - October 31, 2026</title>
     <link rel="alternate" type="text/html" href="https://www.scalanews.net/Archive/2026/scala_news_2026-10-31.html"/>

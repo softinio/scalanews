@@ -34,7 +34,7 @@
       <outline type="rss" text="Neandertech" title="Neandertech" xmlUrl="https://neander.tech/rss.xml" htmlUrl="https://neander.tech"/>
       <outline type="rss" text="Scala Metals" title="Scala Metals" xmlUrl="https://scalameta.org/metals/blog/rss.xml" htmlUrl="https://scalameta.org/metals/blog/"/>
       <outline type="rss" text="Scala for Fun and Profit" title="Scala for Fun and Profit" xmlUrl="https://anchor.fm/s/f303e5b4/podcast/rss" htmlUrl="https://podcasters.spotify.com/pod/show/julien-truffaut"/>
-      <outline type="rss" text="Mark Galea" title="Mark Galea" xmlUrl="https://cloudmark.github.io/feed.xml" htmlUrl="https://cloudmark.github.io/"/>
+      <outline type="rss" text="Mark Galea" title="Mark Galea" xmlUrl="https://cloudmark.me/feed.xml" htmlUrl="https://cloudmark.me/"/>
       <outline type="rss" text="A Developer&apos;s Experience" title="A Developer&apos;s Experience" xmlUrl="https://blog.rhetoricalmusings.com/index.xml" htmlUrl="https://blog.rhetoricalmusings.com"/>
       <outline type="rss" text="Erik van Oosten" title="Erik van Oosten" xmlUrl="https://day-to-day-stuff.blogspot.com/feeds/posts/default?q=label:scala&amp;alt=rss" htmlUrl="https://day-to-day-stuff.blogspot.com/"/>
       <outline type="rss" text="Steven Hicks: The Exception Catcher" title="Steven Hicks: The Exception Catcher" xmlUrl="https://theexceptioncatcher.com/feed" htmlUrl="https://theexceptioncatcher.com/"/>

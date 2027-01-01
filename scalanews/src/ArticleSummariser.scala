@@ -88,6 +88,10 @@ object ArticleSummariser {
     case Failed(error: Throwable)
   }
 
+  // What Claude is asked for: below the limit, since it can't count characters
+  // exactly.
+  private val targetLength = 160
+
   private val systemPrompt =
     s"""|You write summaries of blog posts for a Scala programming newsletter.
         |
@@ -95,10 +99,12 @@ object ArticleSummariser {
         |The text may be the full post or only a short excerpt, and is marked "truncated"
         |when it was cut short.
         |
-        |Write a factual summary of what the article covers in ${ArticleSummary.MaxLength}
-        |characters or fewer. If the text doesn't say enough about the article to summarise
-        |it (for example it is only a link), report insufficient content instead of guessing
-        |from the title.""".stripMargin
+        |Write a factual summary of what the article covers, in one or two complete sentences
+        |of $targetLength characters or fewer in total. Leave details out rather than go over:
+        |anything past ${ArticleSummary.MaxLength} characters is cut off.
+        |
+        |If the text doesn't say enough about the article to summarise it (for example it is
+        |only a link), report insufficient content instead of guessing from the title.""".stripMargin
 
   private[scalanews] def interpret(
       response: SummaryResponse

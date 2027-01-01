@@ -24,21 +24,39 @@ opaque type ArticleSummary = String
 object ArticleSummary {
   val MaxLength = 200
 
-  /** Collapses whitespace and trims to [[MaxLength]] at a word boundary; `None`
-    * if nothing is left.
+  // A shorter summary than this isn't worth ending at a full sentence for.
+  private val minSentenceLength = 80
+
+  // Followed by a lowercase letter it's more likely an abbreviation ("e.g.").
+  private val sentenceEnd = """[.!?](?=\s+[^\s\p{Ll}])""".r
+
+  /** Collapses whitespace and fits the text into [[MaxLength]]: text that's too
+    * long ends at its last full sentence that fits, or else after a whole word,
+    * with "…". `None` if nothing is left.
     */
   def from(text: String): Option[ArticleSummary] = {
     val flat = text.split("\\s+").filter(_.nonEmpty).mkString(" ")
     val fitted =
       if (flat.length <= MaxLength) flat
-      else {
-        val cut = flat.take(MaxLength)
-        cut.lastIndexOf(' ') match {
-          case -1 => cut
-          case i  => cut.take(i)
-        }
-      }
+      else
+        sentenceEnd
+          .findAllMatchIn(flat)
+          .map(_.end)
+          .takeWhile(_ <= MaxLength)
+          .filter(_ >= minSentenceLength)
+          .toList
+          .lastOption
+          .fold(cutAtWord(flat))(flat.take)
     Option.when(fitted.nonEmpty)(fitted)
+  }
+
+  private def cutAtWord(text: String): String = {
+    val cut = text.take(MaxLength)
+    val words = cut.lastIndexOf(' ') match {
+      case -1 => cut.dropRight(1)
+      case i  => cut.take(i)
+    }
+    words.replaceAll("[\\s,;:–—-]+$", "") + "…"
   }
 
   extension (summary: ArticleSummary) def value: String = summary

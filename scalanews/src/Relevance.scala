@@ -16,6 +16,8 @@
 
 package com.softinio.scalanews
 
+import java.util.UUID
+
 import cats.effect.*
 import cats.effect.syntax.all.*
 import cats.syntax.all.*
@@ -88,21 +90,43 @@ object Relevance {
     )
   )
 
+  /** Which of the relevance checks an article passes. */
+  private[scalanews] final case class Checks(
+      aboutScala: Boolean,
+      notAnnouncement: Boolean,
+      notPromotional: Boolean
+  ) {
+    def allPassed: Boolean = aboutScala && notAnnouncement && notPromotional
+  }
+
+  /** Decided from stored probabilities, so retuning the thresholds needs no new
+    * jev calls.
+    */
+  private[scalanews] def checks(
+      aboutScala: Probability,
+      announcement: Probability,
+      promotional: Probability
+  ): Checks =
+    Checks(
+      aboutScala = (aboutScala.value: Double) >= aboutScalaThreshold,
+      notAnnouncement = (announcement.value: Double) < announcementThreshold,
+      notPromotional = (promotional.value: Double) < promotionalThreshold
+    )
+
+  private[scalanews] def checks(stored: StoredRelevance): Checks =
+    checks(stored.aboutScala, stored.announcement, stored.promotional)
+
   /** Relevant when jev judged it about Scala, not just a release announcement
-    * and not sales or recruitment content. Decided from stored probabilities,
-    * so retuning the thresholds needs no new jev calls.
+    * and not sales or recruitment content.
     */
   private[scalanews] def relevant(
       aboutScala: Probability,
       announcement: Probability,
       promotional: Probability
-  ): Boolean =
-    (aboutScala.value: Double) >= aboutScalaThreshold &&
-      (announcement.value: Double) < announcementThreshold &&
-      (promotional.value: Double) < promotionalThreshold
+  ): Boolean = checks(aboutScala, announcement, promotional).allPassed
 
   private[scalanews] def relevant(stored: StoredRelevance): Boolean =
-    relevant(stored.aboutScala, stored.announcement, stored.promotional)
+    checks(stored).allPassed
 
   /** jev's answers to the relevance questions for a stored article. */
   private[scalanews] def assessRelevance(
@@ -155,17 +179,36 @@ object Relevance {
   private[scalanews] def verdictClient: Resource[IO, JevClient[IO]] =
     Verdict4sEnv.jev[IO].adaptError(missingTypesafeKeyHint)
 
+  /** Asks for an article's verdict. A failed check is returned, but a bad key
+    * stops the run.
+    */
+  private[scalanews] def check(
+      checker: RelevanceChecker,
+      row: ArticleRow
+  ): IO[Either[Throwable, StoredRelevance]] =
+    checker.check(row).attempt.flatMap {
+      case Left(error) if isFatalVerdict(error) =>
+        IO.raiseError(
+          new UserError(
+            "Typesafe rejected the request; check TYPESAFE_API_KEY and its permissions",
+            error
+          )
+        )
+      case result => IO.pure(result)
+    }
+
   /** The rows jev judges relevant, reusing stored answers unless `refresh` and
     * storing new ones. The checker is only acquired (and TYPESAFE_API_KEY only
     * needed) when some row has no stored answer. A failed check keeps the
     * article and isn't stored, so it's retried next run; a bad key stops the
-    * run.
+    * run. Articles in `includedByHand` are kept whatever jev says.
     */
   private[scalanews] def filterRelevant(
       conn: DuckDBConnection,
       rows: List[ArticleRow],
       refresh: Boolean,
-      checker: Resource[IO, RelevanceChecker]
+      checker: Resource[IO, RelevanceChecker],
+      includedByHand: Set[UUID] = Set.empty
   ): IO[List[ArticleRow]] = {
     val reusable: ArticleRow => Option[StoredRelevance] =
       row => if (refresh) None else row.storedRelevance
@@ -173,17 +216,7 @@ object Relevance {
 
     for {
       checked <- Stored.runMissing(toCheck, checker, relevanceConcurrency)(
-        (c, row) =>
-          c.check(row).attempt.flatMap {
-            case Left(error) if isFatalVerdict(error) =>
-              IO.raiseError(
-                new UserError(
-                  "Typesafe rejected the request; check TYPESAFE_API_KEY and its permissions",
-                  error
-                )
-              )
-            case result => IO.pure(result)
-          }
+        check
       ) {
         case (row, Right(stored)) =>
           ArticleRepository.saveRelevance(conn, row.id, stored).as(Some(stored))
@@ -198,7 +231,7 @@ object Relevance {
       // rejections were logged when they were made and are just counted.
       kept <- rows.traverseFilter { row =>
         reusable(row).orElse(checked.getOrElse(row.id, None)) match {
-          case Some(stored) if !relevant(stored) =>
+          case Some(stored) if !relevant(stored) && !includedByHand(row.id) =>
             Output
               .info(
                 f"Not relevant: '${row.title}' (P(about Scala)=${stored.aboutScala.value: Double}%.2f, P(announcement)=${stored.announcement.value: Double}%.2f, P(sales/recruitment)=${stored.promotional.value: Double}%.2f)${row.url.fold("")(" " + _)}"

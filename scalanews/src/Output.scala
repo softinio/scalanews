@@ -27,6 +27,14 @@ object Output {
   def warn(message: String): IO[Unit] =
     Console[IO].errorln(s"warning: $message")
   def error(message: String): IO[Unit] = Console[IO].errorln(s"error: $message")
+
+  /** Asks a question and reads the answer, trimmed. `None` when there's no
+    * input to read (e.g. stdin is closed).
+    */
+  def ask(question: String): IO[Option[String]] =
+    IO.print(question) >> IO.readLine
+      .map(answer => Option(answer).map(_.trim))
+      .recoverWith { case _: java.io.EOFException => IO.println("").as(None) }
 }
 
 /** An expected failure the user can fix (a missing or rejected API key, an

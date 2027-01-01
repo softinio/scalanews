@@ -108,4 +108,36 @@ class MainSuite extends FunSuite {
     assert(parse("generate", "2026-13-45", "2026-09-30").isLeft)
     assert(parse("generate", "2026-09-30", "2026-09-01").isLeft)
   }
+
+  private def parseInclude(args: String*) =
+    Command("scalanews", "")(Main.includeOpts)
+      .parse("include" +: args)
+      .left
+      .map(_.errors.mkString("; "))
+
+  test("include - takes several URLs, and asks by default") {
+    val parsed = parseInclude("https://example.com/a", "http://example.com/b")
+    assertEquals(
+      parsed.map(_.urls.toList.map(_.renderString)),
+      Right(List("https://example.com/a", "http://example.com/b"))
+    )
+    assertEquals(
+      parsed.map(i => (i.dbPath, i.reason, i.yes)),
+      Right((Database.defaultPath, None, false))
+    )
+  }
+
+  test("include - --reason and --yes") {
+    assertEquals(
+      parseInclude("https://example.com/a", "--reason", "Major release", "--yes")
+        .map(i => (i.reason, i.yes)),
+      Right((Some("Major release"), true))
+    )
+  }
+
+  test("include - rejects a missing or invalid URL") {
+    assert(parseInclude().isLeft)
+    assert(parseInclude("example.com/a").isLeft)
+    assert(parseInclude("ftp://example.com/a").isLeft)
+  }
 }

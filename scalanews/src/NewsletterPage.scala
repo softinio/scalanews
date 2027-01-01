@@ -18,6 +18,7 @@ package com.softinio.scalanews
 
 import cats.effect.IO
 import fs2.io.file.Path
+import org.http4s.Uri
 
 import com.softinio.scalanews.algebra.{Article, NewsItem}
 
@@ -41,6 +42,67 @@ object NewsletterPage {
       case c    => c.toString
     }
 
+  private def link(article: Article): String = {
+    val url = escapeHtml(article.url.map(_.toString).getOrElse("#"))
+    s"""<a href="$url">${escapeHtml(article.title)}</a>"""
+  }
+
+  private def card(item: NewsItem): String = {
+    val NewsItem(article, summary) = item
+    val summaryLine = summary.fold("")(s =>
+      s"""\n  <p class="article-summary">${escapeHtml(s.value)}</p>"""
+    )
+    s"""|<div class="article-card">
+        |  <h3>${link(article)}</h3>
+        |  <span class="article-author">${escapeHtml(
+         article.author
+       )}</span>$summaryLine
+        |</div>""".stripMargin
+  }
+
+  private val cardsStart = """<div class="article-cards">\n""".r
+  private val cardBlock = """(?s)<div class="article-card">.*?</div>\n""".r
+  private val cardTitle = """>([^<]*)</a></h3>""".r
+  private val href = """href="([^"]*)"""".r
+
+  /** Whether the page links to `url`. */
+  private[scalanews] def linksTo(page: String, url: Uri): Boolean =
+    href
+      .findAllMatchIn(page)
+      .flatMap(m =>
+        Uri.fromString(m.group(1).replace("&amp;", "&")).toOption.toList
+      )
+      .exists(ArticleUrl.same(_, url))
+
+  private[scalanews] def hasCards(page: String): Boolean =
+    cardsStart.findFirstIn(page).isDefined
+
+  /** The page with a card for `item` where `generateNews` would put it: by
+    * title, with the cards that have a summary first. The rest of the page,
+    * such as edits made by hand, is unchanged. `None` if the page has no cards.
+    */
+  private[scalanews] def addCard(
+      page: String,
+      item: NewsItem
+  ): Option[String] =
+    cardsStart.findFirstMatchIn(page).map { start =>
+      val title = escapeHtml(item.article.title)
+      val insertAt = cardBlock
+        .findAllMatchIn(page)
+        .filter { existing =>
+          val text = existing.matched
+          val summarised = text.contains("class=\"article-summary\"")
+          val before =
+            cardTitle.findFirstMatchIn(text).exists(_.group(1) <= title)
+          if (item.summary.isDefined) summarised && before
+          else summarised || before
+        }
+        .map(_.end)
+        .maxOption
+        .getOrElse(start.end)
+      s"${page.take(insertAt)}${card(item)}\n${page.drop(insertAt)}"
+    }
+
   private[scalanews] def generateNews(
       items: List[NewsItem]
   ): IO[String] = {
@@ -51,24 +113,6 @@ object NewsletterPage {
            |A curated list of Scala related news from the community.
            |
            |## Articles""".stripMargin
-
-      def link(article: Article): String = {
-        val url = escapeHtml(article.url.map(_.toString).getOrElse("#"))
-        s"""<a href="$url">${escapeHtml(article.title)}</a>"""
-      }
-
-      def card(item: NewsItem): String = {
-        val NewsItem(article, summary) = item
-        val summaryLine = summary.fold("")(s =>
-          s"""\n  <p class="article-summary">${escapeHtml(s.value)}</p>"""
-        )
-        s"""|<div class="article-card">
-            |  <h3>${link(article)}</h3>
-            |  <span class="article-author">${escapeHtml(
-             article.author
-           )}</span>$summaryLine
-            |</div>""".stripMargin
-      }
 
       def listItem(article: Article): String =
         s"""  <li>${link(article)} <span class="article-author">${escapeHtml(

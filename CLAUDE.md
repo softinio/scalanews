@@ -122,9 +122,15 @@ record `self-check` and a real `generate` run (with Claude summaries) with the t
 # Ingest articles into the database without generating a newsletter (e.g. a backfill)
 ./out/scalanews/nativeImagePath.dest/target/scalanews ingest 2024-01-01 2024-01-07
 
-# generate, ingest and edition share the default DB path (data/scalanews.duckdb)
+# generate, ingest, edition and include share the default DB path (data/scalanews.duckdb)
 # and accept -d/--dbpath to override it
 ./out/scalanews/nativeImagePath.dest/target/scalanews generate 2024-01-01 2024-01-07 -d data/custom.duckdb
+
+# Add articles to the current edition (docs/index.md) by hand, whatever the checks say, e.g. ones
+# the keyword filter or jev left out (generate, ingest and edition list those with their URLs).
+# Shows which checks each one passes and fails, with its summary, and asks before adding it; then
+# asks for an optional reason (or give it with -m/--reason). -y/--yes skips the questions
+./out/scalanews/nativeImagePath.dest/target/scalanews include https://example.com/post
 
 # Create new newsletter draft (saves to next/next.md)
 ./out/scalanews/nativeImagePath.dest/target/scalanews create
@@ -168,12 +174,13 @@ mill scalanews.run generate 2024-01-01 2024-01-07
 2. It then reads the articles for the date range back from the database and writes the newsletter
 3. Relevance: articles pass a cheap keyword filter (`mentionsScala`: "scala"/"sbt" in the title, description or categories, or as a whole word in the body's text) before they're stored, in every mode. The posts it leaves out aren't stored; each run lists them with their links. A mention in the body can be in passing, which jev sorts out but `--no-ai` and `--no-db` don't. With AI, jev (Typesafe, via verdict4s, `jev-latest` by default) is then asked three yes/no questions per article in one request: is it about Scala and its ecosystem, is it just a release announcement, and is it mainly sales or recruitment content. jev's probabilities are stored on the article with the model used, and the keep/drop decision is made from them when read (`aboutScalaThreshold` 0.3, `announcementThreshold` 0.7 and `promotionalThreshold` 0.7 in `Relevance`), so retuning a threshold needs no new jev calls. Articles judged irrelevant are logged with their probabilities and get no summary. A failed check keeps the article and isn't stored, so it's retried; a bad key stops the run
 4. Article summaries are written by Claude (Sonnet 5 by default) using structured outputs; articles without enough text get no summary, and failed calls fall back to the built-in `simpleSummary` (the start of the post as plain text: its Markdown is parsed with flexmark and only the text kept, since summaries are shown inside HTML cards). Claude only summarises: it never filters articles out. Claude's outcome (a summary, or "not enough content" with its reason) is stored on the article with the model used, and later runs reuse it instead of calling Claude again (no API key needed if every article has one); failed calls aren't stored, so they're retried. `--refresh-ai` asks jev and Claude again; `--no-ai` skips both (plain summaries); `--no-db` skips the database entirely (plain summaries, the original workflow)
-5. `generate`, `ingest` and `edition` default to `data/scalanews.duckdb` (`Database.defaultPath`) and accept `-d/--dbpath` to override
-6. There are no schema migrations: the table is created with `CREATE TABLE IF NOT EXISTS` (`ArticleSchema`), so after changing the schema delete the database file and re-ingest. Add versioned migrations once the database holds data worth keeping across schema changes
+5. Articles included by hand (`include`) are recorded in the `manual_inclusions` table: the edition, which checks the article passed when it was included (NULL for jev's when it couldn't be asked) and the reason, if given. jev's probabilities on the article are left as they are; `generate` keeps these articles whatever they say. `include` finds the article in the database or else in the bloggers' feeds, reuses stored results, and adds a card to `docs/index.md` without regenerating the page, so edits made by hand are kept. Nothing is stored or changed for an article that's turned down
+6. `generate`, `ingest`, `edition` and `include` default to `data/scalanews.duckdb` (`Database.defaultPath`) and accept `-d/--dbpath` to override
+7. There are no schema migrations: the tables (`Database.tables`) are created with `CREATE TABLE IF NOT EXISTS`, so a new table is added to an existing database, but after changing a table's columns delete the database file and re-ingest. Add versioned migrations once the database holds data worth keeping across schema changes
 
 **Key Modules**:
 - `Newsletter`: the pipeline behind `generate` and `ingest` (ingest, relevance, summaries, write the page)
-- `Feeds`: fetching RSS feeds, the `mentionsScala` keyword filter, and turning entries into articles (links relative to the blog, e.g. `/posts/x/`, are resolved against its URL)
+- `Feeds`: fetching RSS feeds, the `mentionsScala` keyword filter, looking a post up by its URL, and turning entries into articles (links relative to the blog, e.g. `/posts/x/`, are resolved against its URL)
 - `Relevance`: jev relevance checks and their stored verdicts
 - `Summaries`: plain and Claude summaries, and their stored outcomes
 - `NewsletterPage`: rendering the newsletter page (cards, More articles list) and the run summary
@@ -184,8 +191,10 @@ mill scalanews.run generate 2024-01-01 2024-01-07
 - `Rome`: RSS feed parsing using Rome Tools
 - `FileHandler`: Newsletter publishing and archiving
 - `Edition`: the `edition` command (generate with AI and the database, then publish)
+- `Include`: the `include` command (checks an article, asks, then stores it and adds it to the current edition)
+- `ArticleUrl`: matching article URLs, ignoring tracking parameters and the like
 - `ConfigLoader`: JSON configuration handling (also loads the Anthropic config)
-- `Database` / `ArticleRepository`: DuckDB persistence layer for articles
+- `Database` / `ArticleRepository` / `ManualInclusionRepository`: DuckDB persistence layer for articles and the ones included by hand
 - `AnthropicClient`: cats-effect wrapper around Anthropic's official Java SDK (structured outputs)
 - `StructuredOutput` / `JsonSchema`: derive a structured-output JSON schema and matching decoder from a case class or sealed trait
 - `ArticleSummariser`: typed article summarisation (request `ArticleInput`, reply `Summary | InsufficientContent`)
@@ -198,8 +207,8 @@ mill scalanews.run generate 2024-01-01 2024-01-07
 **Configuration**:
 - Blogger RSS feeds: `config.json`
 - Newsletter template: `next/template.md`
-- `ANTHROPIC_API_KEY` environment variable: required by `generate` and `edition` for Claude summaries (not needed with `--no-ai`/`--no-db`, or when every article already has a stored summary)
-- `TYPESAFE_API_KEY` environment variable: required by `generate` and `edition` for jev relevance checks (not needed with `--no-ai`/`--no-db`, or when every article already has a stored verdict). The verdict4s client is built from the environment (`Verdict4sEnv`): `TYPESAFE_DEFAULT_MODEL` optionally picks the jev model (default `jev-latest`) and `TYPESAFE_BASE_URL` the API endpoint
+- `ANTHROPIC_API_KEY` environment variable: required by `generate`, `edition` and `include` for Claude summaries (not needed with `--no-ai`/`--no-db`, or when every article already has a stored summary)
+- `TYPESAFE_API_KEY` environment variable: required by `generate`, `edition` and `include` for jev relevance checks (not needed with `--no-ai`/`--no-db`, or when every article already has a stored verdict). The verdict4s client is built from the environment (`Verdict4sEnv`): `TYPESAFE_DEFAULT_MODEL` optionally picks the jev model (default `jev-latest`) and `TYPESAFE_BASE_URL` the API endpoint
 
 **File Structure**:
 - Draft newsletter: `next/next.md`

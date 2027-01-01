@@ -22,6 +22,8 @@ import cats.syntax.all.*
 import com.rometools.rome.feed.synd.{SyndContent, SyndEntry}
 
 import scala.jdk.CollectionConverters.*
+import org.http4s.Uri
+
 import com.softinio.scalanews.algebra.{Article, Blog, DateRange}
 
 /** Fetching the bloggers' RSS feeds and turning Scala-related entries into
@@ -183,5 +185,66 @@ object Feeds {
               results.flatMap(_._2.toOption.toList.flatMap(_._1))
             )
           }
+    }
+
+  /** A post found by its URL, whether or not the keyword filter passes it. */
+  private[scalanews] final case class FoundPost(
+      article: Article,
+      mentionsScala: Boolean
+  )
+
+  /** The post at `url` among a feed's entries. */
+  private[scalanews] def findEntry(
+      blog: Blog,
+      entries: List[SyndEntry],
+      url: Uri
+  ): Option[FoundPost] =
+    entries.collectFirstSome { entry =>
+      for {
+        title <- entry.titleOpt
+        link <- entry.linkOpt.map(absoluteLink(blog, _))
+        uri <- Uri.fromString(link).toOption
+        if ArticleUrl.same(uri, url)
+        published <- entry.publishedOpt
+      } yield FoundPost(
+        Article(
+          title,
+          entryContent(entry),
+          link,
+          entry.authorOpt.getOrElse(blog.name),
+          published
+        ),
+        mentionsScala(entry)
+      )
+    }
+
+  /** The post at `url`, looked up in the bloggers' feeds: first the ones on the
+    * same host, then the rest (e.g. Medium's tag feeds), stopping when it's
+    * found. Feeds usually only have a blog's latest posts.
+    */
+  private[scalanews] def find(
+      url: Uri,
+      configFilePath: Option[String] = None
+  ): IO[Option[FoundPost]] =
+    configFilePath.fold(ConfigLoader.load())(ConfigLoader.load).flatMap {
+      conf =>
+        val host = url.host.map(_.value.toLowerCase)
+        val (sameHost, others) = conf.bloggers.partition(blog =>
+          List(blog.url, blog.rss)
+            .exists(u => Option(u.getHost).map(_.toLowerCase) == host)
+        )
+        (sameHost ++ others).collectFirstSomeM(blog =>
+          Rome.fetchFeed(blog.rss.toString).attempt.map(_.flatten).flatMap {
+            case Right(feed) =>
+              IO.pure(findEntry(blog, feed.getEntries.asScala.toList, url))
+            case Left(error) =>
+              Output
+                .warn(
+                  s"Error fetching feed for blog ${blog.name}: ${error.getMessage}"
+                )
+                .whenA(sameHost.contains(blog))
+                .as(None)
+          }
+        )
     }
 }

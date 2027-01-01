@@ -34,7 +34,7 @@ object FileHandler {
   private val HEADER_TEXT = "# Scala News"
 
   // The date in an edition's heading, "# Scala News - November 24, 2024".
-  private val headerDateFormat =
+  private[scalanews] val headerDateFormat =
     DateTimeFormatter.ofPattern("MMMM d, uuuu", Locale.ENGLISH)
 
   def updateFileHeader(

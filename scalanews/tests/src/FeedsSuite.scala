@@ -220,4 +220,19 @@ class FeedsSuite extends CatsEffectSuite {
       None
     )
   }
+
+  test("findEntry - finds a post by URL whether or not it mentions Scala") {
+    val entries = List(
+      entry(title = "Scala tips", link = "https://example.com/scala"),
+      entry(title = "Rust tips", link = "https://example.com/rust/")
+    )
+    def find(url: String) =
+      Feeds.findEntry(blog, entries, org.http4s.Uri.unsafeFromString(url))
+    assertEquals(
+      find("https://example.com/rust").map(f => (f.article.title, f.mentionsScala)),
+      Some(("Rust tips", false))
+    )
+    assertEquals(find("https://example.com/scala").map(_.mentionsScala), Some(true))
+    assertEquals(find("https://example.com/other"), None)
+  }
 }

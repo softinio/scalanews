@@ -53,7 +53,8 @@ edition.
    articles not already in the database.
 
 5. **Report** from the output: how many articles were ingested, which were
-   judged not relevant (with their probabilities), which got no summary and
+   judged not relevant (with their probabilities), any posts the keyword
+   filter left out that look like they're about Scala, which got no summary and
    why, which feeds failed, where the previous edition was archived, and the
    link to share (the `Share it at …` line: the edition's permanent URL, which
    gets a fresh link preview). Call

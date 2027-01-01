@@ -201,7 +201,7 @@ object Relevance {
           case Some(stored) if !relevant(stored) =>
             Output
               .info(
-                f"Not relevant: '${row.title}' (P(about Scala)=${stored.aboutScala.value: Double}%.2f, P(announcement)=${stored.announcement.value: Double}%.2f, P(sales/recruitment)=${stored.promotional.value: Double}%.2f)"
+                f"Not relevant: '${row.title}' (P(about Scala)=${stored.aboutScala.value: Double}%.2f, P(announcement)=${stored.announcement.value: Double}%.2f, P(sales/recruitment)=${stored.promotional.value: Double}%.2f)${row.url.fold("")(" " + _)}"
               )
               .whenA(checked.contains(row.id))
               .as(None)

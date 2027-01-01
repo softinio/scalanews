@@ -49,7 +49,7 @@ class FeedsSuite extends CatsEffectSuite {
   ) {
     Feeds
       .fetchBlog(blog, range2021)
-      .map(result => assert(result.exists(_.nonEmpty)))
+      .map(result => assert(result.exists((_, articles) => articles.nonEmpty)))
   }
 
   test(
@@ -194,6 +194,30 @@ class FeedsSuite extends CatsEffectSuite {
           range2021
         )
         .isEmpty
+    )
+  }
+
+  test("readEntry - a post that doesn't mention Scala is reported as skipped") {
+    assertEquals(
+      Feeds.readEntry(blog, entry(title = "Rust tips"), range2021),
+      Some(
+        Left(
+          Feeds.SkippedPost(
+            "Rust tips",
+            "https://example.com/post",
+            "Salar Rahmanian"
+          )
+        )
+      )
+    )
+    val outside = DateRange.parse("2022-01-01", "2022-01-02").toOption.get.start
+    assertEquals(
+      Feeds.readEntry(
+        blog,
+        entry(title = "Rust tips", published = outside),
+        range2021
+      ),
+      None
     )
   }
 }

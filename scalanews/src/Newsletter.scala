@@ -48,6 +48,7 @@ object Newsletter {
       _ <- Output.info(
         s"Ingested $added new articles (${fetched.articles.size - added} already stored)"
       )
+      _ <- reportSkipped(fetched.skipped)
     } yield fetched.failedFeeds
 
   def ingestBlogsToDB(
@@ -60,6 +61,21 @@ object Newsletter {
       .use(ingestInto(_, range, feeds))
       .flatMap(reportFailedFeeds)
       .as(ExitCode.Success)
+
+  /** Lists the posts the keyword filter left out, with their links.
+    */
+  private def reportSkipped(skipped: List[Feeds.SkippedPost]): IO[Unit] =
+    Output
+      .info(
+        skipped
+          .map(post => s"  '${post.title}' (${post.blog}) ${post.link}")
+          .mkString(
+            s"Left out ${skipped.size} posts that don't mention Scala or sbt:\n",
+            "\n",
+            ""
+          )
+      )
+      .whenA(skipped.nonEmpty)
 
   private def reportFailedFeeds(failedFeeds: List[String]): IO[Unit] =
     Output
@@ -96,6 +112,7 @@ object Newsletter {
           items = fetched.articles.map(a =>
             NewsItem(a, Summaries.simpleSummary(a.content))
           )
+          _ <- reportSkipped(fetched.skipped)
           _ <- writeNextNewsletter(items, notRelevant = None, pagePath)
           _ <- reportFailedFeeds(fetched.failedFeeds)
         } yield ExitCode.Success

@@ -35,7 +35,7 @@ Follow them all: <a href="bloggers.opml" download>download the OPML file</a> and
 | Neandertech | <https://neander.tech> | [rss feed](https://neander.tech/rss.xml) |
 | Scala Metals | <https://scalameta.org/metals/blog/> | [rss feed](https://scalameta.org/metals/blog/rss.xml) |
 | Scala for Fun and Profit | <https://podcasters.spotify.com/pod/show/julien-truffaut> | [rss feed](https://anchor.fm/s/f303e5b4/podcast/rss) |
-| Mark Galea | <https://cloudmark.github.io/> | [rss feed](https://cloudmark.github.io/feed.xml) |
+| Mark Galea | <https://cloudmark.me/> | [rss feed](https://cloudmark.me/feed.xml) |
 | A Developer's Experience | <https://blog.rhetoricalmusings.com> | [rss feed](https://blog.rhetoricalmusings.com/index.xml) |
 | Erik van Oosten | <https://day-to-day-stuff.blogspot.com/> | [rss feed](https://day-to-day-stuff.blogspot.com/feeds/posts/default?q=label:scala&alt=rss) |
 | Steven Hicks: The Exception Catcher | <https://theexceptioncatcher.com/> | [rss feed](https://theexceptioncatcher.com/feed) |

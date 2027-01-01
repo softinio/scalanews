@@ -107,10 +107,32 @@ class ArticleSummariserSuite extends FunSuite {
     )
   }
 
-  test("ArticleSummary.from - trims long text at a word boundary") {
-    val summary = ArticleSummary.from(("word " * 100).trim).map(_.value)
-    assert(summary.exists(_.length <= ArticleSummary.MaxLength))
-    assert(summary.exists(_.endsWith("word")))
+  test("ArticleSummary.from - long text ends at a full sentence") {
+    val first = "Explains how the sbt build of a large project was made faster."
+    val second = "It uses caching, e.g. for tests, and Scala 3.10.1 features."
+    val third = "Then it goes on for much longer than fits in a summary" + " word" * 20
+    assertEquals(
+      ArticleSummary.from(s"$first $second $third.").map(_.value),
+      Some(s"$first $second")
+    )
+  }
+
+  test("ArticleSummary.from - long text with no sentence to end at is marked") {
+    def fitted(text: String) = ArticleSummary.from(text).map(_.value).get
+    val words = fitted("word " * 100)
+    assert(words.length <= ArticleSummary.MaxLength)
+    assert(words.endsWith("word…"), words)
+    assert(fitted("one, " * 100).endsWith("one…"), "no comma before the …")
+    // Too short a sentence to stand for the whole text.
+    assert(fitted("Hello. " + "Word " * 100).endsWith("Word…"))
+    assertEquals(fitted("x" * 300).length, ArticleSummary.MaxLength)
+  }
+
+  test("ArticleSummary.from - text that fits is unchanged, also when reread") {
+    val exact = "a" * (ArticleSummary.MaxLength - 1) + "."
+    assertEquals(ArticleSummary.from(exact).map(_.value), Some(exact))
+    val fitted = ArticleSummary.from("word " * 100).map(_.value)
+    assertEquals(fitted.flatMap(ArticleSummary.from).map(_.value), fitted)
   }
 
   test("interpret - a summary is summarised") {

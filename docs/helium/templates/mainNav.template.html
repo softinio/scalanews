@@ -18,13 +18,9 @@
   @:for(scalanews.archiveYears)
   <details class="archive-year" ${_.openAttr}>
     <summary>${_.year}<span class="archive-count">${_.count}</span></summary>
-    @:if(_.empty)
-    <p class="archive-empty">No editions yet</p>
-    @:else
     @:navigationTree {
       entries = ${_.entries}
     }
-    @:@
   </details>
   @:@
 

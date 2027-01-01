@@ -49,7 +49,7 @@ class FeedsSuite extends CatsEffectSuite {
   ) {
     Feeds
       .fetchBlog(blog, range2021)
-      .map(result => assert(result.exists(_.nonEmpty)))
+      .map(result => assert(result.exists((_, articles) => articles.nonEmpty)))
   }
 
   test(
@@ -75,7 +75,8 @@ class FeedsSuite extends CatsEffectSuite {
       published: java.util.Date = inRange,
       description: String = "",
       categories: List[String] = Nil,
-      author: String = ""
+      author: String = "",
+      body: Option[String] = None
   ): SyndEntry = {
     val e = new SyndEntryImpl()
     e.setTitle(title)
@@ -90,6 +91,12 @@ class FeedsSuite extends CatsEffectSuite {
       c: com.rometools.rome.feed.synd.SyndCategory
     }.asJava)
     e.setAuthor(author)
+    body.foreach { html =>
+      val c = new SyndContentImpl()
+      c.setType("html")
+      c.setValue(html)
+      e.setContents(List[com.rometools.rome.feed.synd.SyndContent](c).asJava)
+    }
     e
   }
 
@@ -164,5 +171,68 @@ class FeedsSuite extends CatsEffectSuite {
       Feeds.toArticle(blog, entry(author = "unknown"), range2021).map(_.author),
       Some("Salar Rahmanian")
     )
+  }
+
+  test("toArticle - Scala may appear in the body, as a whole word") {
+    def kept(body: String) = Feeds
+      .toArticle(blog, entry(title = "MongoDB", body = Some(body)), range2021)
+      .isDefined
+    assert(kept("<p>I picked mongo4cats, a Scala library.</p>"))
+    assert(kept("<p>Built with <b>sbt</b>.</p>"))
+    assert(!kept("<p>A scalable service that scales.</p>"))
+  }
+
+  test("toArticle - Scala only in the body's markup doesn't count") {
+    assert(
+      Feeds
+        .toArticle(
+          blog,
+          entry(
+            title = "MongoDB",
+            body = Some("""<a class="scala" href="https://x.com/scala/">x</a>""")
+          ),
+          range2021
+        )
+        .isEmpty
+    )
+  }
+
+  test("readEntry - a post that doesn't mention Scala is reported as skipped") {
+    assertEquals(
+      Feeds.readEntry(blog, entry(title = "Rust tips"), range2021),
+      Some(
+        Left(
+          Feeds.SkippedPost(
+            "Rust tips",
+            "https://example.com/post",
+            "Salar Rahmanian"
+          )
+        )
+      )
+    )
+    val outside = DateRange.parse("2022-01-01", "2022-01-02").toOption.get.start
+    assertEquals(
+      Feeds.readEntry(
+        blog,
+        entry(title = "Rust tips", published = outside),
+        range2021
+      ),
+      None
+    )
+  }
+
+  test("findEntry - finds a post by URL whether or not it mentions Scala") {
+    val entries = List(
+      entry(title = "Scala tips", link = "https://example.com/scala"),
+      entry(title = "Rust tips", link = "https://example.com/rust/")
+    )
+    def find(url: String) =
+      Feeds.findEntry(blog, entries, org.http4s.Uri.unsafeFromString(url))
+    assertEquals(
+      find("https://example.com/rust").map(f => (f.article.title, f.mentionsScala)),
+      Some(("Rust tips", false))
+    )
+    assertEquals(find("https://example.com/scala").map(_.mentionsScala), Some(true))
+    assertEquals(find("https://example.com/other"), None)
   }
 }

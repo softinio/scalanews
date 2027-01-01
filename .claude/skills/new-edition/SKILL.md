@@ -53,14 +53,18 @@ edition.
    articles not already in the database.
 
 5. **Report** from the output: how many articles were ingested, which were
-   judged not relevant (with their probabilities), which got no summary and
+   judged not relevant (with their probabilities), any posts the keyword
+   filter left out that look like they're about Scala, which got no summary and
    why, which feeds failed, where the previous edition was archived, and the
    link to share (the `Share it at …` line: the edition's permanent URL, which
    gets a fresh link preview). Call
    out anything that looks wrong, e.g. a significant post (a major release)
    dropped as "just an announcement", or a page that isn't a blog post (an
-   "about me" page) kept. Fixes are editorial: edit the edition's Markdown by
-   hand, and only if the user asks.
+   "about me" page) kept. Fixes are editorial, and only if the user asks: add
+   an article that was left out with `scalanews include URL...`, which stores
+   it with the checks it failed, and edit the edition's Markdown by hand for
+   anything else. `include` asks the user to confirm each article, so give them
+   the command to run; use `--yes` only for articles they've already approved.
 
 6. **Check the site builds:**
 

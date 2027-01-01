@@ -21,6 +21,7 @@ import com.softinio.duck4s.algebra.DuckDBConfig
 import com.softinio.duck4s.effect.DuckDBIO
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
+import com.softinio.scalanews.db.tables.{ArticleSchema, ManualInclusionSchema}
 import fs2.Stream
 import java.nio.file.{Files, Paths}
 
@@ -38,6 +39,9 @@ object Database:
 
   /** Default path for the DuckDB database file, shared by all subcommands. */
   val defaultPath: String = "data/scalanews.duckdb"
+
+  /** All the tables. */
+  val tables: Seq[TableSchema] = Seq(ArticleSchema, ManualInclusionSchema)
 
   def connect(
       path: String,

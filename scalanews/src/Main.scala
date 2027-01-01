@@ -16,11 +16,13 @@
 
 package com.softinio.scalanews
 
+import cats.data.NonEmptyList
 import cats.effect.*
 import cats.implicits.*
 
 import com.monovore.decline.*
 import com.monovore.decline.effect.*
+import org.http4s.Uri
 
 import com.softinio.scalanews.algebra.{AiMode, DateRange, GenerateMode}
 import com.softinio.scalanews.db.Database
@@ -55,6 +57,13 @@ object Main
       range: DateRange,
       dbPath: String,
       refresh: Boolean
+  )
+
+  private[scalanews] case class IncludeArticles(
+      urls: NonEmptyList[Uri],
+      dbPath: String,
+      reason: Option[String],
+      yes: Boolean
   )
 
   // Optional: publish reads the current edition's date from its heading.
@@ -214,6 +223,32 @@ object Main
       ).mapN(NewEdition.apply)
     }
 
+  /** `include`: add articles to the current edition by hand, e.g. ones the
+    * checks rejected.
+    */
+  private[scalanews] val includeOpts: Opts[IncludeArticles] =
+    Opts.subcommand(
+      "include",
+      "Add articles to the current edition by hand, whatever the checks say: shows which pass and fail, and asks first"
+    ) {
+      (
+        Opts
+          .arguments[String]("url")
+          .mapValidated(_.traverse(ArticleUrl.parse(_).toValidatedNel)),
+        dbPathOps,
+        Opts
+          .option[String](
+            "reason",
+            "Why the articles are included, stored with them (asked for if not given)",
+            short = "m"
+          )
+          .orNone,
+        Opts
+          .flag("yes", "Include the articles without asking", short = "y")
+          .orFalse
+      ).mapN(IncludeArticles.apply)
+    }
+
   private val ingestBlogsOpts: Opts[IngestBlogs] =
     Opts.subcommand("ingest", "Ingest blogs into DB") {
       (dateRangeOps, dbPathOps).mapN(IngestBlogs.apply)
@@ -239,7 +274,7 @@ object Main
   }
 
   override def main: Opts[IO[ExitCode]] =
-    (publishOpts orElse createOpts orElse generateOpts orElse editionOpts orElse ingestBlogsOpts orElse bloggerOpts orElse selfCheckOpts)
+    (publishOpts orElse createOpts orElse generateOpts orElse editionOpts orElse includeOpts orElse ingestBlogsOpts orElse bloggerOpts orElse selfCheckOpts)
       .map(command =>
         IO.defer(runCommand(command)).recoverWith(reportUserErrors)
       )
@@ -253,6 +288,8 @@ object Main
       case Generate(range, mode) => Newsletter.generate(range, mode)
       case NewEdition(range, dbPath, refresh) =>
         Edition.run(range, dbPath, refresh)
+      case IncludeArticles(urls, dbPath, reason, yes) =>
+        Include.run(urls.toList, dbPath, reason, yes)
       case IngestBlogs(range, dbPath) =>
         Newsletter.ingestBlogsToDB(range, dbPath)
       case Blogger(directory, check, base) =>

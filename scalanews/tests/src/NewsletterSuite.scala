@@ -27,7 +27,13 @@ import cats.effect.{IO, Ref, Resource}
 import com.softinio.verdict4s.algebra.Probability
 import com.softinio.scalanews.db.Database
 import com.softinio.scalanews.db.tables.{StoredRelevance, StoredSummary}
-import com.softinio.scalanews.db.tables.{ArticleRepository, ArticleSchema}
+import com.softinio.scalanews.db.tables.{
+  ArticleRepository,
+  ArticleSchema,
+  CheckResults,
+  ManualInclusion,
+  ManualInclusionRepository
+}
 import munit.CatsEffectSuite
 
 import java.net.URI
@@ -221,5 +227,41 @@ class NewsletterSuite extends CatsEffectSuite {
       _ <- Newsletter.generate(week, GenerateMode.Direct, unusedServices, page)
       text <- readPage(page)
     } yield feedArticles.foreach(a => assert(text.contains(a.title)))
+  }
+
+  test("generate - keeps an article included by hand though jev rejects it") {
+    for {
+      (dbPath, page) <- tempFiles
+      calls <- Ref.of[IO, Calls](Calls())
+      _ <- Newsletter.generate(week, ai(dbPath), fakeServices(calls), page)
+      _ <- Database.connect(dbPath, Database.tables).use(conn =>
+        ArticleRepository
+          .findAll(conn)
+          .find(_.title == "sbt 9 released")
+          .compile
+          .lastOrError
+          .flatMap(row =>
+            ManualInclusionRepository.save(
+              conn,
+              ManualInclusion(
+                row.id,
+                week.endDate,
+                CheckResults(true, Some(true), Some(false), Some(true)),
+                None
+              )
+            )
+          )
+      )
+      _ <- Newsletter.generate(
+        week,
+        ai(dbPath, refresh = true),
+        fakeServices(calls),
+        page
+      )
+      text <- readPage(page)
+    } yield {
+      assert(text.contains("Summary of sbt 9 released."))
+      assert(!text.contains("Rust tips"))
+    }
   }
 }

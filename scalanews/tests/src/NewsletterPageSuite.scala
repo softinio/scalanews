@@ -19,6 +19,7 @@ import com.softinio.scalanews.algebra.{Article, ArticleSummary, Blog, NewsItem}
 import com.softinio.scalanews.db.Database
 import com.softinio.scalanews.db.tables.{StoredRelevance, StoredSummary}
 import com.softinio.scalanews.db.tables.{ArticleRepository, ArticleSchema}
+import cats.syntax.all.*
 import munit.CatsEffectSuite
 
 import java.net.URI
@@ -134,5 +135,72 @@ class NewsletterPageSuite extends CatsEffectSuite {
         .runSummary(List(NewsItem(cardArticle, None)), None)
         .contains("not relevant")
     )
+  }
+
+  // -- Adding a card by hand -------------------------------------------------
+
+  private def newsItem(title: String, summary: Option[String]) = NewsItem(
+    Article(
+      title,
+      "",
+      org.http4s.Uri
+        .fromString(s"https://example.com/${title.replace(' ', '-')}?a=1&b=2")
+        .toOption,
+      "Author",
+      new java.util.Date(0)
+    ),
+    summary.flatMap(ArticleSummary.from)
+  )
+
+  private val cards = List(
+    newsItem("Banana", Some("About bananas.")),
+    newsItem("Damson", Some("About damsons.")),
+    newsItem("Apple", None),
+    newsItem("Cherry", None)
+  )
+
+  test("addCard - puts a card where generateNews would") {
+    val added = List(
+      newsItem("Avocado", Some("First.")),
+      newsItem("Cats & <Dogs>", Some("Middle.")),
+      newsItem("Elderberry", Some("Last with a summary.")),
+      newsItem("Aardvark", None),
+      newsItem("Blueberry", None),
+      newsItem("Zebra", None)
+    )
+    added.traverse_ { item =>
+      for {
+        page <- NewsletterPage.generateNews(cards)
+        expected <- NewsletterPage.generateNews(item :: cards)
+      } yield assertEquals(NewsletterPage.addCard(page, item), Some(expected))
+    }
+  }
+
+  test("addCard - leaves edits made by hand alone") {
+    NewsletterPage.generateNews(cards).map { generated =>
+      val edited = generated.replace("About bananas.", "Edited by hand.") +
+        "\n## Events\n\nA meetup.\n"
+      val page = NewsletterPage.addCard(edited, newsItem("Cats", Some("New.")))
+      assert(page.exists(_.contains("Edited by hand.")))
+      assert(page.exists(_.endsWith("\n## Events\n\nA meetup.\n")))
+    }
+  }
+
+  test("addCard - a page without cards can't be added to") {
+    assertEquals(
+      NewsletterPage.addCard("# Scala News\n", newsItem("Cats", None)),
+      None
+    )
+    assert(!NewsletterPage.hasCards("# Scala News\n"))
+  }
+
+  test("linksTo - finds an article's link on the page") {
+    NewsletterPage.generateNews(cards).map { page =>
+      def linked(url: String) =
+        NewsletterPage.linksTo(page, org.http4s.Uri.unsafeFromString(url))
+      assert(linked("https://example.com/Banana?a=1&b=2"))
+      assert(!linked("https://example.com/Banana"))
+      assert(!linked("https://example.com/Cats?a=1&b=2"))
+    }
   }
 }

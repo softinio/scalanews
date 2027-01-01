@@ -181,15 +181,6 @@
   font-size: 0.9em;
 }
 
-#sidebar .archive-empty {
-  margin: 0 0 6px 1em;
-  padding: 2px 0 4px;
-  color: var(--text-color);
-  font-size: 0.85em;
-  font-style: italic;
-  opacity: 0.7;
-}
-
 /* Top bar: scala-lang.org's dark navy, in light and dark mode. Helium's
    high-contrast top bar reads its colours from these variables. */
 

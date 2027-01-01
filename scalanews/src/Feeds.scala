@@ -22,6 +22,8 @@ import cats.syntax.all.*
 import com.rometools.rome.feed.synd.{SyndContent, SyndEntry}
 
 import scala.jdk.CollectionConverters.*
+import org.http4s.Uri
+
 import com.softinio.scalanews.algebra.{Article, Blog, DateRange}
 
 /** Fetching the bloggers' RSS feeds and turning Scala-related entries into
@@ -37,6 +39,11 @@ object Feeds {
     * description or categories.
     */
   private val scalaKeywords = List("scala", "sbt")
+
+  /** In an entry's body they only count as whole words, since longer text often
+    * has words such as "scalable".
+    */
+  private val scalaWord = """(?i)\b(?:scala|sbt)\b""".r
 
   // Rome returns null for missing fields; read them as options instead.
   extension (entry: SyndEntry) {
@@ -57,10 +64,14 @@ object Feeds {
         .filter(_.toLowerCase != "unknown")
   }
 
-  private def isAboutScala(entry: SyndEntry): Boolean =
+  private def mentionsScala(entry: SyndEntry): Boolean =
     (entry.categoryNames ++ entry.titleOpt ++ entry.descriptionText).exists(
       text => scalaKeywords.exists(text.toLowerCase.contains)
-    )
+    ) || entryContent(entry)
+      .flatMap(body => Option(body.getValue))
+      // Only the text: links and class names in the markup don't count.
+      .map(_.replaceAll("<[^>]*>", " "))
+      .exists(scalaWord.findFirstIn(_).isDefined)
 
   // Many feeds (plain RSS) only carry a <description> summary, not full
   // <content>; fall back to it so the article isn't stored empty.
@@ -81,44 +92,63 @@ object Feeds {
     scala.util.Try(base.resolve(link.trim).toString).getOrElse(link)
   }
 
-  /** The entry as an article, if it has a title, link and publication date in
-    * range, isn't from a skipped blog, and is about Scala.
+  /** A post in the date range that the keyword filter left out. */
+  private[scalanews] final case class SkippedPost(
+      title: String,
+      link: String,
+      blog: String
+  )
+
+  /** The entry as an article, or as a skipped post when it doesn't mention
+    * Scala. `None` if it has no title, link or publication date in range, or is
+    * from a skipped blog.
     */
+  private[scalanews] def readEntry(
+      blog: Blog,
+      entry: SyndEntry,
+      range: DateRange
+  ): Option[Either[SkippedPost, Article]] =
+    for {
+      title <- entry.titleOpt
+      link <- entry.linkOpt.map(absoluteLink(blog, _))
+      published <- entry.publishedOpt
+      if range.contains(published) && !blogsToSkipByUrl.exists(link.contains)
+    } yield Either.cond(
+      mentionsScala(entry),
+      Article(
+        title,
+        entryContent(entry),
+        link,
+        entry.authorOpt.getOrElse(blog.name),
+        published
+      ),
+      SkippedPost(title, link, blog.name)
+    )
+
   private[scalanews] def toArticle(
       blog: Blog,
       entry: SyndEntry,
       range: DateRange
   ): Option[Article] =
-    for {
-      title <- entry.titleOpt
-      link <- entry.linkOpt.map(absoluteLink(blog, _))
-      published <- entry.publishedOpt
-      if range.contains(published) &&
-        !blogsToSkipByUrl.exists(link.contains) &&
-        isAboutScala(entry)
-    } yield Article(
-      title,
-      entryContent(entry),
-      link,
-      entry.authorOpt.getOrElse(blog.name),
-      published
-    )
+    readEntry(blog, entry, range).flatMap(_.toOption)
 
-  /** Articles fetched from the feeds, and the blogs whose feed couldn't be
-    * read.
+  /** Articles fetched from the feeds, the blogs whose feed couldn't be read,
+    * and the posts the keyword filter left out.
     */
   private[scalanews] final case class FetchedArticles(
       articles: List[Article],
-      failedFeeds: List[String]
+      failedFeeds: List[String],
+      skipped: List[SkippedPost] = Nil
   )
 
-  /** A blog's articles in the date range, newest first, or why its feed
-    * couldn't be read (also reported as a warning).
+  /** A blog's posts in the date range: the ones the keyword filter left out,
+    * and its articles, newest first. Or why its feed couldn't be read (also
+    * reported as a warning).
     */
   private[scalanews] def fetchBlog(
       blog: Blog,
       range: DateRange
-  ): IO[Either[Throwable, List[Article]]] =
+  ): IO[Either[Throwable, (List[SkippedPost], List[Article])]] =
     Rome.fetchFeed(blog.rss.toURL.toString).flatMap {
       case Left(exception) =>
         Output
@@ -127,13 +157,15 @@ object Feeds {
           )
           .as(Left(exception))
       case Right(feed) =>
+        val (skipped, articles) = feed.getEntries.asScala.toList
+          .flatMap(readEntry(blog, _, range))
+          .partitionMap(identity)
         IO.pure(
           Right(
-            feed.getEntries.asScala.toList
-              .flatMap(toArticle(blog, _, range))
-              .distinct
-              .sortBy(_.publishedDate.getTime)
-              .reverse
+            (
+              skipped.distinct,
+              articles.distinct.sortBy(_.publishedDate.getTime).reverse
+            )
           )
         )
     }
@@ -148,9 +180,71 @@ object Feeds {
           .traverse(blog => fetchBlog(blog, range).map(blog -> _))
           .map { results =>
             FetchedArticles(
-              results.flatMap(_._2.getOrElse(Nil)),
-              results.collect { case (blog, Left(_)) => blog.name }
+              results.flatMap(_._2.toOption.toList.flatMap(_._2)),
+              results.collect { case (blog, Left(_)) => blog.name },
+              results.flatMap(_._2.toOption.toList.flatMap(_._1))
             )
           }
+    }
+
+  /** A post found by its URL, whether or not the keyword filter passes it. */
+  private[scalanews] final case class FoundPost(
+      article: Article,
+      mentionsScala: Boolean
+  )
+
+  /** The post at `url` among a feed's entries. */
+  private[scalanews] def findEntry(
+      blog: Blog,
+      entries: List[SyndEntry],
+      url: Uri
+  ): Option[FoundPost] =
+    entries.collectFirstSome { entry =>
+      for {
+        title <- entry.titleOpt
+        link <- entry.linkOpt.map(absoluteLink(blog, _))
+        uri <- Uri.fromString(link).toOption
+        if ArticleUrl.same(uri, url)
+        published <- entry.publishedOpt
+      } yield FoundPost(
+        Article(
+          title,
+          entryContent(entry),
+          link,
+          entry.authorOpt.getOrElse(blog.name),
+          published
+        ),
+        mentionsScala(entry)
+      )
+    }
+
+  /** The post at `url`, looked up in the bloggers' feeds: first the ones on the
+    * same host, then the rest (e.g. Medium's tag feeds), stopping when it's
+    * found. Feeds usually only have a blog's latest posts.
+    */
+  private[scalanews] def find(
+      url: Uri,
+      configFilePath: Option[String] = None
+  ): IO[Option[FoundPost]] =
+    configFilePath.fold(ConfigLoader.load())(ConfigLoader.load).flatMap {
+      conf =>
+        val host = url.host.map(_.value.toLowerCase)
+        val (sameHost, others) = conf.bloggers.partition(blog =>
+          List(blog.url, blog.rss)
+            .exists(u => Option(u.getHost).map(_.toLowerCase) == host)
+        )
+        (sameHost ++ others).collectFirstSomeM(blog =>
+          Rome.fetchFeed(blog.rss.toString).attempt.map(_.flatten).flatMap {
+            case Right(feed) =>
+              IO.pure(findEntry(blog, feed.getEntries.asScala.toList, url))
+            case Left(error) =>
+              Output
+                .warn(
+                  s"Error fetching feed for blog ${blog.name}: ${error.getMessage}"
+                )
+                .whenA(sameHost.contains(blog))
+                .as(None)
+          }
+        )
     }
 }

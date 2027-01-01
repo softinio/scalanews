@@ -38,6 +38,11 @@ object Feeds {
     */
   private val scalaKeywords = List("scala", "sbt")
 
+  /** In an entry's body they only count as whole words, since longer text often
+    * has words such as "scalable".
+    */
+  private val scalaWord = """(?i)\b(?:scala|sbt)\b""".r
+
   // Rome returns null for missing fields; read them as options instead.
   extension (entry: SyndEntry) {
     private def titleOpt: Option[String] = Option(entry.getTitle)
@@ -57,10 +62,14 @@ object Feeds {
         .filter(_.toLowerCase != "unknown")
   }
 
-  private def isAboutScala(entry: SyndEntry): Boolean =
+  private def mentionsScala(entry: SyndEntry): Boolean =
     (entry.categoryNames ++ entry.titleOpt ++ entry.descriptionText).exists(
       text => scalaKeywords.exists(text.toLowerCase.contains)
-    )
+    ) || entryContent(entry)
+      .flatMap(body => Option(body.getValue))
+      // Only the text: links and class names in the markup don't count.
+      .map(_.replaceAll("<[^>]*>", " "))
+      .exists(scalaWord.findFirstIn(_).isDefined)
 
   // Many feeds (plain RSS) only carry a <description> summary, not full
   // <content>; fall back to it so the article isn't stored empty.
@@ -95,7 +104,7 @@ object Feeds {
       published <- entry.publishedOpt
       if range.contains(published) &&
         !blogsToSkipByUrl.exists(link.contains) &&
-        isAboutScala(entry)
+        mentionsScala(entry)
     } yield Article(
       title,
       entryContent(entry),

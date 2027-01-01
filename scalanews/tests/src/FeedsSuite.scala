@@ -75,7 +75,8 @@ class FeedsSuite extends CatsEffectSuite {
       published: java.util.Date = inRange,
       description: String = "",
       categories: List[String] = Nil,
-      author: String = ""
+      author: String = "",
+      body: Option[String] = None
   ): SyndEntry = {
     val e = new SyndEntryImpl()
     e.setTitle(title)
@@ -90,6 +91,12 @@ class FeedsSuite extends CatsEffectSuite {
       c: com.rometools.rome.feed.synd.SyndCategory
     }.asJava)
     e.setAuthor(author)
+    body.foreach { html =>
+      val c = new SyndContentImpl()
+      c.setType("html")
+      c.setValue(html)
+      e.setContents(List[com.rometools.rome.feed.synd.SyndContent](c).asJava)
+    }
     e
   }
 
@@ -163,6 +170,30 @@ class FeedsSuite extends CatsEffectSuite {
     assertEquals(
       Feeds.toArticle(blog, entry(author = "unknown"), range2021).map(_.author),
       Some("Salar Rahmanian")
+    )
+  }
+
+  test("toArticle - Scala may appear in the body, as a whole word") {
+    def kept(body: String) = Feeds
+      .toArticle(blog, entry(title = "MongoDB", body = Some(body)), range2021)
+      .isDefined
+    assert(kept("<p>I picked mongo4cats, a Scala library.</p>"))
+    assert(kept("<p>Built with <b>sbt</b>.</p>"))
+    assert(!kept("<p>A scalable service that scales.</p>"))
+  }
+
+  test("toArticle - Scala only in the body's markup doesn't count") {
+    assert(
+      Feeds
+        .toArticle(
+          blog,
+          entry(
+            title = "MongoDB",
+            body = Some("""<a class="scala" href="https://x.com/scala/">x</a>""")
+          ),
+          range2021
+        )
+        .isEmpty
     )
   }
 }

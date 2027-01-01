@@ -20,14 +20,13 @@ import laika.io.model.{InputTree, InputTreeBuilder}
 
 import java.io.File
 import java.nio.file.Files
-import java.time.LocalDate
 import scala.jdk.CollectionConverters.*
 
 /** The docs input, with the archive organised by year: `docs/Archive/<year>/`.
   *
   * Nothing about the layout is kept in the repo; on every build this adds
-  * `scalanews.archiveYears`: every year from the first archived one to this
-  * year, newest first, each with its editions newest first. The sidebar
+  * `scalanews.archiveYears`: every year with an archived edition, newest
+  * first, each with its editions newest first. The sidebar
   * template (`docs/helium/templates/mainNav.template.html`) renders each year
   * as a `<details>` group, listing its editions by date alone ("March 3,
   * 2023", from the page's "# Scala News - March 3, 2023" heading).
@@ -44,22 +43,21 @@ object ArchiveNav {
 
   def input(docsDir: String = "docs"): IO[InputTreeBuilder[IO]] =
     IO.blocking(editionsByYear(new File(docsDir, "Archive"))).map { editions =>
-      val thisYear = LocalDate.now().getYear
-      val firstYear = editions.keys.minOption.getOrElse(thisYear)
-      val years = (firstYear to thisYear).toList.reverse
+      val years = editions.toList.sortBy(_._1).reverse
+      val newest = years.map(_._1).take(1).toSet
 
       def yearsConfig(open: Set[Int]): String =
         years
-          .map(year => yearConfig(year, editions.getOrElse(year, Nil), open(year)))
+          .map((year, editions) => yearConfig(year, editions, open(year)))
           .mkString("scalanews.archiveYears = [\n", "\n", "\n]\n")
 
       editions.keys.foldLeft(
         InputTree[IO]
           .addDirectory(docsDir)
-          .addString(yearsConfig(Set(years.head)), Root / "directory.conf")
+          .addString(yearsConfig(newest), Root / "directory.conf")
       ) { (tree, year) =>
         tree.addString(
-          yearsConfig(Set(years.head, year)),
+          yearsConfig(newest + year),
           Root / "Archive" / year.toString / "directory.conf"
         )
       }
@@ -75,8 +73,7 @@ object ArchiveNav {
       )
       .mkString("[", ", ", "]")
     val openAttr = if (open) "open" else ""
-    val count = if (editions.isEmpty) "" else s"(${editions.size})"
-    s"""  { year = $year, openAttr = "$openAttr", empty = ${editions.isEmpty}, count = "$count", entries = $entries }"""
+    s"""  { year = $year, openAttr = "$openAttr", count = "(${editions.size})", entries = $entries }"""
   }
 
   /** Editions by year, newest first, from `Archive/<year>/scala_news_<date>.md`. */

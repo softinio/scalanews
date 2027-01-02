@@ -80,7 +80,7 @@ class IncludeSuite extends CatsEffectSuite {
       ).void
 
     private def services(jevFails: Boolean) = Services(
-      feeds = _ => IO.raiseError(new AssertionError("feeds ingested")),
+      feeds = (_, _) => IO.raiseError(new AssertionError("feeds ingested")),
       relevance = Resource.pure(_ =>
         calls.update(_ + 1) >>
           (if (jevFails) IO.raiseError(new RuntimeException("timed out"))
@@ -113,7 +113,7 @@ class IncludeSuite extends CatsEffectSuite {
           wanted =>
             IO.pure(inFeeds.collectFirst {
               case (title, mentionsScala) if url(title) == wanted =>
-                Feeds.FoundPost(article(title), mentionsScala)
+                Feeds.FoundPost(article(title), url(title).renderString, mentionsScala)
             }),
           index,
           _ =>

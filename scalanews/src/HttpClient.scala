@@ -18,6 +18,7 @@ package com.softinio.scalanews
 
 import cats.effect.*
 import org.http4s.client.Client
+import org.http4s.client.middleware.FollowRedirect
 import org.http4s.ember.client.EmberClientBuilder
 import java.io.InputStream
 import org.http4s.Request
@@ -36,8 +37,15 @@ object HttpClient {
     }
   }
 
+  /** A client for reading web pages, which often redirect. */
+  def pages: Resource[IO, Client[IO]] =
+    client.map(FollowRedirect(maxRedirects = 5)(_))
+
   private lazy val client: Resource[IO, Client[IO]] =
     EmberClientBuilder
       .default[IO]
+      // The default 4 KB is too little for some sites (e.g. GitHub), which
+      // then can't be read at all.
+      .withMaxResponseHeaderSize(64 * 1024)
       .build
 }

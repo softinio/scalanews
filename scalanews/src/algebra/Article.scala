@@ -32,9 +32,20 @@ case class Article(
 object Article {
   private val htmlToMd = FlexmarkHtmlConverter.builder().build()
 
+  /** Empty for null, which Rome gives for content without a value. HTML nested
+    * too deeply to convert (e.g. thousands of unclosed tags) is an ordinary
+    * error: a StackOverflowError would end the whole run.
+    */
+  def toMarkdown(html: String): String =
+    try Option(html).fold("")(htmlToMd.convert(_))
+    catch {
+      case _: StackOverflowError =>
+        throw new IllegalArgumentException("its HTML is nested too deeply")
+    }
+
   private def syndContentsToMarkdown(contents: List[SyndContent]): String =
     contents
-      .map(c => htmlToMd.convert(c.getValue))
+      .map(c => toMarkdown(c.getValue))
       .mkString("\n\n")
 
   def apply(

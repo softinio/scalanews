@@ -39,7 +39,7 @@ class EditionSuite extends CatsEffectSuite {
   )
 
   private def services(articles: List[Article]) = Services(
-    feeds = _ => IO.pure(Feeds.FetchedArticles(articles, Nil)),
+    feeds = (_, _) => IO.pure(Feeds.FetchedArticles(articles, Nil)),
     relevance =
       Resource.pure(_ => IO.pure(StoredRelevance(p(0.97), p(0.05), p(0.02), "fake-jev"))),
     summariser = Resource.pure(new Summariser {

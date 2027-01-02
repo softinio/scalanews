@@ -23,7 +23,11 @@ import com.softinio.scalanews.db.tables.{ArticleRow, StoredRelevance}
 
 /** Fetches articles from the bloggers' feeds. */
 trait FeedSource {
-  def fetch(range: DateRange): IO[Feeds.FetchedArticles]
+
+  /** `stored` has the URLs of the articles already in the database, whose pages
+    * needn't be read.
+    */
+  def fetch(range: DateRange, stored: Set[String]): IO[Feeds.FetchedArticles]
 }
 
 /** Gets jev's relevance verdict for a stored article. */
@@ -56,7 +60,7 @@ object Services {
     * (such as the environment they read) may be captured then.
     */
   def live: Services = Services(
-    feeds = range => Feeds.fetchArticles(range),
+    feeds = (range, stored) => Feeds.fetchArticles(range, stored),
     relevance = Relevance.verdictClient.map(client =>
       row => Relevance.assessRelevance(row, client)
     ),

@@ -45,7 +45,8 @@ object Newsletter {
       feeds: FeedSource
   ): IO[List[String]] =
     for {
-      fetched <- feeds.fetch(range)
+      stored <- ArticleRepository.findAll(conn).map(_.url).unNone.compile.toList
+      fetched <- feeds.fetch(range, stored.toSet)
       inserted <- fetched.articles.traverse(ArticleRepository.insert(conn, _))
       added = inserted.sum
       _ <- Output.info(
@@ -112,7 +113,7 @@ object Newsletter {
     mode match {
       case GenerateMode.Direct =>
         for {
-          fetched <- services.feeds.fetch(range)
+          fetched <- services.feeds.fetch(range, stored = Set.empty)
           items = fetched.articles.map(a =>
             NewsItem(a, Summaries.simpleSummary(a.content))
           )

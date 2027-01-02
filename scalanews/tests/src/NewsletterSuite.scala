@@ -92,7 +92,7 @@ class NewsletterSuite extends CatsEffectSuite {
       failRelevanceFor: Set[String] = Set.empty
   ): Services =
     Services(
-      feeds = _ =>
+      feeds = (_, _) =>
         IO.pure(Feeds.FetchedArticles(feedArticles, List("Broken Blog"))),
       relevance = Resource.pure(row =>
         calls.update(c => c.copy(relevance = c.relevance + 1)) >> {
@@ -118,7 +118,7 @@ class NewsletterSuite extends CatsEffectSuite {
 
   /** Services that fail the test if the pipeline touches them. */
   private val unusedServices: Services = Services(
-    feeds = _ =>
+    feeds = (_, _) =>
       IO.pure(Feeds.FetchedArticles(feedArticles, Nil)),
     relevance = Resource.eval(IO.raiseError(new AssertionError("jev used"))),
     summariser =
@@ -174,6 +174,28 @@ class NewsletterSuite extends CatsEffectSuite {
       assertEquals(made, Calls())
       assertEquals(second, first)
     }
+  }
+
+  test("ingestBlogsToDB - tells the feeds which articles are stored") {
+    for {
+      (dbPath, _) <- tempFiles
+      seen <- Ref.of[IO, List[Set[String]]](Nil)
+      feeds = new FeedSource {
+        def fetch(range: DateRange, stored: Set[String]) =
+          seen
+            .update(_ :+ stored)
+            .as(Feeds.FetchedArticles(feedArticles, Nil))
+      }
+      _ <- Newsletter.ingestBlogsToDB(week, dbPath, feeds)
+      _ <- Newsletter.ingestBlogsToDB(week, dbPath, feeds)
+      stored <- seen.get
+    } yield assertEquals(
+      stored,
+      List(
+        Set.empty[String],
+        feedArticles.flatMap(_.url).map(_.renderString).toSet
+      )
+    )
   }
 
   test("generate - refresh asks the services again") {

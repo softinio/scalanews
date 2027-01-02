@@ -36,6 +36,16 @@ A curated list of Scala related news from the community.
   <p class="article-summary">Scala Center reports on its 2026 Scoverage hardening work: coverage testing now runs across the wider compiler test suite with a 99.5% pass rate, and the remaining failures share a known root cause.</p>
 </div>
 <div class="article-card">
+  <h3><a href="https://blog.rhetoricalmusings.com/posts/reader-monad/">The Reader Monad</a></h3>
+  <span class="article-author">A Developer&#39;s Experience</span>
+  <p class="article-summary">Explains how the Reader monad passes a shared environment, such as configuration, through Scala functions without threading it by hand, with an implementation, examples and when not to use it.</p>
+</div>
+<div class="article-card">
+  <h3><a href="https://blog.rhetoricalmusings.com/posts/writer-monad/">The Writer Monad</a></h3>
+  <span class="article-author">A Developer&#39;s Experience</span>
+  <p class="article-summary">An introductory post explaining the Writer monad, which represents computations producing a result plus accumulated output in a pure, composable way.</p>
+</div>
+<div class="article-card">
   <h3><a href="https://eed3si9n.com/scruff-scala-code-formatter/">scruff, a Scala code formatter</a></h3>
   <span class="article-author">Eugene Yokota</span>
   <p class="article-summary">Eugene Yokota announces scruff, a fast, normalizing Scala code formatter written in Rust, inspired by Python&#39;s Black/Ruff, ensuring consistent output regardless of original code style, with examples.</p>
